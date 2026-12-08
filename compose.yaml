@@ -1,0 +1,36 @@
+services:
+  web:
+    build: .
+    command: sh -c "chmod -R 777 /var/www/html/uploads && apache2-foreground"
+    ports:
+      - "127.0.0.1:${DIKL_PORT:-8081}:80"
+    volumes:
+      - .:/var/www/html
+      - ./docker/php.ini:/usr/local/etc/php/conf.d/dikl.ini:ro
+    environment:
+      DIKL_DB_HOST: db
+      DIKL_DB_NAME: dikl
+      DIKL_DB_USER: dikl
+      DIKL_DB_PASSWORD: dikl_dev_password
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: dikl
+      MARIADB_USER: dikl
+      MARIADB_PASSWORD: dikl_dev_password
+      MARIADB_ROOT_PASSWORD: local_root_password
+    volumes:
+      - dikl_db:/var/lib/mysql
+      - ./database/dikl_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./database/demo_data.sql:/docker-entrypoint-initdb.d/03-demo-data.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+volumes:
+  dikl_db:
